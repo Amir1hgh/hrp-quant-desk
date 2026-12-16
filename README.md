@@ -1,5 +1,8 @@
 # Portfolio Construction & Risk Analytics
 
+**Amirhossein Hajighorbani** · [GitHub](https://github.com/Amir1hgh)
+
+
 An interactive research desk that puts **Hierarchical Risk Parity** (Lopez de Prado, 2016)
 head-to-head with **Mean-Variance Optimization**, **Minimum Variance** and **Equal Weight**
 on identical data, identical rebalancing and identical transaction costs.
@@ -22,10 +25,11 @@ This repo tries to answer those with numbers instead of adjectives.
 
 | Component | Implementation |
 |---|---|
-| HRP | Correlation distance `sqrt(0.5(1-ρ))`, average-linkage clustering, quasi-diagonalisation, recursive bisection on inverse-variance cluster variance |
+| HRP | Correlation distance `sqrt(0.5(1-ρ))`, **single-linkage** clustering, quasi-diagonalisation, recursive bisection on inverse-variance cluster variance |
 | MVO | Long-only, SLSQP, `max_weight` cap (default 30%), risk aversion 5 |
 | Min Variance | Long-only, same solver and cap |
 | Covariance | Sample covariance, or Ledoit-Wolf shrinkage fitted on **returns** (not on the covariance matrix) |
+| Leaf order | `optimal_ordering=False` on purpose: scipy's optimal leaf ordering is a heuristic (suboptimal on roughly a third of random cases) and its output cannot be reproduced outside scipy. Plain DFS leaf order is deterministic and identical across languages, so the browser dashboard reproduces the Python weights exactly |
 | Backtest | Rolling window, weights fitted on data up to day *i* and applied to day *i+1*, fee charged on one-way turnover at each rebalance |
 | Metrics | Geometric CAGR, annualised vol, Sharpe (rf-adjusted), Sortino (downside deviation vs rf), Max Drawdown |
 | Stress | Replay of the worst realised window in the sample (correlations preserved) |
@@ -60,27 +64,28 @@ risk-free 4%. Turnover = average one-way turnover per rebalance.
 
 | Method | CAGR | Volatility | Sharpe | Sortino | Max DD | Turnover |
 |---|---|---|---|---|---|---|
-| HRP | 9.08% | 9.83% | 0.534 | 0.751 | −20.7% | 0.075 |
-| HRP + Ledoit-Wolf | 9.51% | 9.68% | 0.582 | 0.822 | −20.7% | 0.066 |
-| Mean-Variance | 9.86% | 12.78% | 0.493 | 0.683 | −24.8% | 0.271 |
+| HRP | 9.68% | 9.77% | 0.594 | 0.836 | −20.6% | 0.054 |
+| HRP + Ledoit-Wolf | 9.63% | 9.72% | 0.591 | 0.833 | −20.5% | 0.057 |
+| Mean-Variance | 9.86% | 12.78% | 0.493 | 0.684 | −24.8% | 0.271 |
 | Min Variance | 8.78% | 9.38% | 0.526 | 0.740 | −18.7% | 0.078 |
 | Equal Weight | 10.62% | 12.11% | 0.571 | 0.799 | −22.3% | 0.000 |
 
-**Reading this honestly.** HRP does **not** beat equal weight on Sharpe (0.534 vs 0.571)
-and the paired block bootstrap cannot separate the difference from zero:
+**Reading this honestly.** HRP beats equal weight on Sharpe by 0.023 (0.594 vs 0.571)
+but the paired block bootstrap cannot separate that difference from zero:
 
 | Comparison | Δ Sharpe | 95% CI | Significant |
 |---|---|---|---|
-| HRP − EW | +0.039 | [−0.110, +0.183] | no |
-| HRP+LW − EW | +0.093 | [−0.065, +0.244] | no |
+| HRP − EW | +0.100 | [−0.051, +0.237] | no |
+| HRP+LW − EW | +0.100 | [−0.052, +0.238] | no |
 | MVO − EW | −0.094 | [−0.287, +0.074] | no |
 | MinVar − EW | +0.050 | [−0.128, +0.227] | no |
 
-What HRP does deliver is a **lower-volatility, lower-turnover** portfolio: 9.8% vol
-against 12.1% for EW, and roughly one-quarter of MVO's turnover. That is the entire case
-for HRP: it is a *risk-allocation* method, not a return-maximisation method.
-Shrinkage (HRP+LW) is the one variant that closes most of the Sharpe gap (0.582 vs 0.571),
-which is itself evidence that the raw sample covariance is noisy at a 126-day window.
+HRP still **loses on return** (9.68% vs 10.62% CAGR) and the Sharpe edge is inside the
+noise band. What it does deliver is a **lower-volatility, lower-turnover** portfolio:
+9.8% vol against 12.1% for EW, and roughly one-fifth of MVO's turnover. That is the
+entire case for HRP: it is a *risk-allocation* method, not a return-maximisation method.
+Shrinkage adds nothing here (0.591 vs 0.594) — at a 126-day window the sample covariance
+is already stable enough for single-linkage clustering.
 
 ### Parameter sensitivity
 
@@ -88,44 +93,45 @@ Sharpe of HRP vs EW across 9 (window × rebalance frequency) combinations:
 
 | Window | Freq | HRP | EW | HRP − EW |
 |---|---|---|---|---|
-| 63 | 5 | 0.487 | 0.546 | −0.058 |
-| 63 | 21 | 0.442 | 0.546 | −0.103 |
-| 63 | 63 | 0.452 | 0.546 | −0.093 |
-| 126 | 5 | 0.536 | 0.571 | −0.035 |
-| 126 | 21 | 0.534 | 0.571 | −0.036 |
-| 126 | 63 | 0.538 | 0.571 | −0.032 |
-| 252 | 5 | 0.594 | 0.627 | −0.033 |
-| 252 | 21 | 0.571 | 0.627 | −0.055 |
-| 252 | 63 | 0.548 | 0.627 | −0.078 |
+| 63 | 5 | 0.525 | 0.546 | −0.020 |
+| 63 | 21 | 0.539 | 0.546 | −0.006 |
+| 63 | 63 | 0.481 | 0.546 | −0.064 |
+| 126 | 5 | 0.582 | 0.571 | +0.011 |
+| 126 | 21 | 0.594 | 0.571 | +0.023 |
+| 126 | 63 | 0.573 | 0.571 | +0.003 |
+| 252 | 5 | 0.639 | 0.627 | +0.012 |
+| 252 | 21 | 0.627 | 0.627 | +0.000 |
+| 252 | 63 | 0.629 | 0.627 | +0.002 |
 
-HRP underperforms EW in **9 of 9** cells, so the result is structural rather than a
-lucky (or unlucky) parameter choice. Longer windows help both methods roughly equally.
+HRP edges ahead in **6 of 9** cells, but every positive gap is ≤ 0.023 Sharpe and every
+short-window cell is negative. The honest summary: the two methods are statistically
+indistinguishable on Sharpe; HRP only buys lower volatility.
 
 ### Walk-forward (out-of-sample)
 
 Parameters were selected on a trailing 3-year block and applied to the following year,
-repeated 2018–2026 (the optimiser chose a 252-day window, 21-day rebalance every year):
+repeated 2018–2026 (the optimiser chose a 252-day window, 21-day rebalance in most years):
 
 | | CAGR | Volatility | Sharpe | Max DD |
 |---|---|---|---|---|
-| HRP (out-of-sample) | 8.95% | 10.76% | 0.49 | −20.6% |
+| HRP (out-of-sample) | 9.46% | 10.80% | 0.53 | −20.4% |
 | EW (out-of-sample) | 11.00% | 13.04% | 0.56 | −22.3% |
 
-The out-of-sample gap (−0.07 Sharpe) is the same as the in-sample gap, which means
-the in-sample result was not inflated by parameter selection.
+The out-of-sample gap (−0.03 Sharpe) is smaller than the in-sample gap, so the in-sample
+result was not inflated by parameter selection — but the return gap persists.
 
 ### Cost model
 
 Adding liquidity-bucketed slippage (1 bp for SPY/QQQ/AGG, 2 bp for EFA/GLD) on top of
-the 10 bps fee moves HRP's Sharpe from 0.534 to 0.533 and leaves EW unchanged at 0.571.
-Because HRP's turnover is already low (0.075 per rebalance), slippage is not what
+the 10 bps fee moves HRP's Sharpe from 0.594 to 0.593 and leaves EW unchanged at 0.571.
+Because HRP's turnover is already low (0.054 per rebalance), slippage is not what
 separates the methods — the return gap is.
 
 ### Diversification diagnostics
 
 | Method | Diversification ratio | Effective N bets | Max weight | Top asset |
 |---|---|---|---|---|
-| HRP | 1.398 | 3.96 | 30.0% | AGG |
+| HRP | 1.411 | 4.36 | 30.0% | AGG |
 | MVO | 1.308 | 2.72 | 30.0% | SPY |
 | MinVar | 1.435 | 3.10 | 30.0% | AGG |
 | EW | 1.316 | 3.80 | 20.0% | SPY |
@@ -153,16 +159,20 @@ the lowest-variance asset (AGG), which is also why its return is low.
 |---|---|
 | `quant_engine_fixed.py` | Engine: HRP, backtester, metrics, stress, FF regression, bootstrap |
 | `app_fixed.py` | Streamlit desk |
+| `dashboard/index.html` | Interactive dashboard — self-contained, opens in any browser, recomputes everything client-side from embedded prices |
+| `dashboard_app.py` | Serves the dashboard inside Streamlit (`streamlit run dashboard_app.py`) |
 | `study.py` | Comparison, bootstrap, sensitivity, walk-forward, cost, diversification |
 | `test_quant_engine.py` / `test_regressions.py` | Unit + regression tests |
-| `prices_5tickers.csv` | Adjusted close used by `study.py` |
-| `study_results.csv` / `study_sensitivity.csv` | Output tables |
+| `data/prices_5tickers.csv` | Adjusted close used by `study.py` |
+| `data/study_results.csv` / `data/study_sensitivity.csv` | Output tables |
+| `data/fama_french_factors_daily.csv` | Fama-French daily factors for the factor tab |
 
 ## Run
 
 ```bash
 pip install -r requirements_fixed.txt
-streamlit run app_fixed.py
+streamlit run app_fixed.py        # research desk
+streamlit run dashboard_app.py    # interactive dashboard (or just open dashboard/index.html)
 python study.py
 pytest -q
 ```

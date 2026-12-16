@@ -18,7 +18,7 @@ BASE = pathlib.Path(__file__).resolve().parent
 HTML_PATH = BASE / "dashboard" / "index.html"
 
 st.set_page_config(
-    page_title="میز کوانت | داشبورد HRP",
+    page_title="Quant Desk | HRP — Amirhossein Hajighorbani",
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -38,7 +38,7 @@ st.markdown(
 
 if not HTML_PATH.exists():
     st.error(
-        "dashboard/index.html پیدا نشد. فایل را کنار همین اسکریپت داخل پوشه dashboard بگذار."
+        "dashboard/index.html not found. Keep the dashboard/ folder next to this script."
     )
     st.stop()
 
